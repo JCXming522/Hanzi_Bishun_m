@@ -279,6 +279,24 @@ $('eReset').onclick=async()=>{const c=chars[cur];await persist(c,null);endEdit()
 })();
 // ---------- SVG 上傳 ----------
 const r1=v=>Math.round(v*10)/10;
+// centre line of one stroke outline (data coords) by thinning; start = the upper end (left end if the stroke is nearly level)
+const skelMedian=d=>{try{const N=256,cv=document.createElement('canvas');cv.width=cv.height=N;const x=cv.getContext('2d',{willReadFrequently:true});
+  x.setTransform(N/1024,0,0,-N/1024,0,900*N/1024);x.fillStyle='#000';x.fill(new Path2D(d));
+  const D=x.getImageData(0,0,N,N).data,g=new Uint8Array(N*N);for(let i=0;i<N*N;i++)g[i]=D[i*4+3]>127?1:0;
+  const at=(X,Y)=>X<0||Y<0||X>=N||Y>=N?0:g[Y*N+X];let ch=true;
+  while(ch){ch=false;for(const st of[0,1]){const del=[];for(let Y=1;Y<N-1;Y++)for(let X=1;X<N-1;X++){if(!g[Y*N+X])continue;
+    const p=[at(X,Y-1),at(X+1,Y-1),at(X+1,Y),at(X+1,Y+1),at(X,Y+1),at(X-1,Y+1),at(X-1,Y),at(X-1,Y-1)];const B=p.reduce((a,b)=>a+b,0);if(B<2||B>6)continue;
+    let A=0;for(let k=0;k<8;k++)if(!p[k]&&p[(k+1)%8])A++;if(A!==1)continue;if(st===0?(p[0]*p[2]*p[4]||p[2]*p[4]*p[6]):(p[0]*p[2]*p[6]||p[0]*p[4]*p[6]))continue;del.push(Y*N+X)}
+    if(del.length){ch=true;del.forEach(i=>g[i]=0)}}}
+  const pts=[];for(let i=0;i<N*N;i++)if(g[i])pts.push(i);if(pts.length<3)return null;
+  const nb=i=>{const X=i%N,Y=(i/N)|0,o=[];for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){if(!(a||b))continue;const j=(Y+b)*N+X+a;if(X+a>=0&&X+a<N&&Y+b>=0&&Y+b<N&&g[j])o.push(j)}return o};
+  const bfs=s0=>{const prev=new Map([[s0,-1]]),q=[s0];let last=s0;for(let h=0;h<q.length;h++){const i=q[h];last=i;for(const j of nb(i))if(!prev.has(j)){prev.set(j,i);q.push(j)}}return[last,prev]};
+  const [e1]=bfs(pts[0]),[e2,prev]=bfs(e1);const path=[];for(let i=e2;i!==-1;i=prev.get(i))path.push([(i%N+.5)*1024/N,900-((i/N|0)+.5)*1024/N]);
+  if(path.length<2)return null;let a=path[0],b=path[path.length-1];
+  const flip=Math.abs(b[1]-a[1])<.45*Math.abs(b[0]-a[0])?a[0]>b[0]:a[1]<b[1];if(flip)path.reverse();
+  const keep=[path[0]];for(let i=6;i<path.length-1;i+=6)keep.push(path[i]);keep.push(path[path.length-1]);
+  const sm=keep.map((p,i)=>i===0||i===keep.length-1?p:[(keep[i-1][0]+2*p[0]+keep[i+1][0])/4,(keep[i-1][1]+2*p[1]+keep[i+1][1])/4]);
+  return sm.map(([u,v])=>[r1(u),r1(v)])}catch(e){return null}};
 const parseSvg=text=>{
   const doc=new DOMParser().parseFromString(text,'image/svg+xml');const sv=doc.querySelector('svg');if(!sv)throw new Error('不是 SVG 檔');
   let vb=(sv.getAttribute('viewBox')||'').trim().split(/[\s,]+/).map(Number);
@@ -302,7 +320,7 @@ const parseSvg=text=>{
     const pts=[];S.push(sp.cmds.map(([c,a])=>{const q=[];for(let j=0;j<a.length;j+=2){const p=T(a[j],a[j+1]);q.push(p);pts.push(p)}return c+' '+q.map(p=>p.join(' ')).join(' ')}).join(' ')+' Z');M.push([]);V.push(pts)}
   if(!S.length)throw new Error('找不到筆畫');
   let guessed=0;
-  M.forEach((m,k)=>{if(m.length>=2)return;guessed++;
+  M.forEach((m,k)=>{if(m.length>=2)return;guessed++;const sk=skelMedian(S[k]);if(sk){M[k]=sk;return}
     const P=V[k],cx=P.reduce((a,p)=>a+p[0],0)/P.length,cy=P.reduce((a,p)=>a+p[1],0)/P.length;
     let sxx=0,syy=0,sxy=0;P.forEach(([x,y])=>{sxx+=(x-cx)**2;syy+=(y-cy)**2;sxy+=(x-cx)*(y-cy)});
     const ang=Math.atan2(2*sxy,sxx-syy)/2,ux=Math.cos(ang),uy=Math.sin(ang);
@@ -329,7 +347,7 @@ $('svgIn').onchange=async e=>{
   for(const f of fs){try{const g=parseSvg(await f.text());g.c=charFromName(f.name);if(!best||g.s.length>best.s.length)best=g}catch(err){errs.push(`${f.name}：${err.message}`)}}
   if(!best){upMsg('無法讀取：'+errs.join('；'));$('upSave').disabled=true;return}
   upG=best;$('upChar').value=best.c||chars[cur]||'';drawPrev(best);$('upSave').disabled=false;
-  upMsg(`讀到 ${best.s.length} 筆。請對照教育部筆順檢查號碼和箭頭方向${best.guessed?`（有 ${best.guessed} 筆沒有路線資料，方向是推測的）`:''}，確認字正確後按「儲存」。`+(fs.length>1?`（選了 ${fs.length} 個檔，已自動使用筆畫最多的那一個）`:''));
+  upMsg(`讀到 ${best.s.length} 筆。請對照教育部筆順檢查號碼和箭頭方向${best.guessed?`（有 ${best.guessed} 筆沒有路線資料，路線和方向是依形狀推算的，請特別檢查）`:''}，確認字正確後按「儲存」。`+(fs.length>1?`（選了 ${fs.length} 個檔，已自動使用筆畫最多的那一個）`:''));
 };
 $('upCancel').onclick=()=>{$('upp').style.display='none';upG=null};
 const persistGlyph=async(c,g)=>{
