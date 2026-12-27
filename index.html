@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>漢字筆順</title>
+<meta name="claude:search" content="互動式漢字筆順工具。輸入任何漢字，在田字格上看筆順動畫、逐筆分解圖，並可用滑鼠或手指描寫練習，系統即時判斷筆畫對錯。外觀像紅色格線的習字帖。也可稱為筆順動畫、寫字練習、Chinese character stroke order.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111416);--ink:light-dark(#141414,#f1efe9);--mut:light-dark(#6b6b6b,#a3a3a3);--red:#e03a2f;--band:light-dark(#0f4c5c,#0b2f38);--paper:light-dark(#fff,#1a1e21);--line:light-dark(#f2b8b3,#6b2b27);--ghost:light-dark(#e6e6e6,#33393d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:2px solid var(--ink);background:transparent;cursor:pointer;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff}
+header .in{max-width:1240px;margin:auto;padding:22px 20px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center}
+h1{margin:0;font-size:clamp(32px,6vw,48px);line-height:1.05;font-weight:900}
+form{flex:1 1 320px;display:flex;gap:8px}
+form input{flex:1;font-size:22px;min-height:52px;padding:0 14px;border-radius:8px;border:0;background:#fff;color:#141414}
+form button{border-color:#fff;color:#fff;min-height:52px}
+#chips{max-width:1240px;margin:auto;padding:16px 20px 0;display:flex;flex-wrap:wrap;gap:8px}
+#chips button{font-size:26px;min-width:56px;min-height:56px;padding:0;font-weight:400}
+#chips button.miss{opacity:.4;text-decoration:line-through}
+</style>
+<header><div class="in">
+<h1>漢字筆順</h1>
+<form id="f"><input id="txt" value="漢字筆順" aria-label="輸入漢字" autocomplete="off"><button type="submit">顯示</button></form>
+</div></header>
+<div id="chips"></div>
+
+<style>
+main{max-width:1240px;margin:auto;padding:20px;display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;width:min(440px,calc(100vw - 40px));aspect-ratio:1;background:var(--paper);border:3px solid var(--red);margin:0 auto}
+#stage svg.grid{position:absolute;inset:0;width:100%;height:100%}
+#w{position:absolute;inset:0}
+#msg{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;color:var(--mut)}
+.side h2{margin:0;font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:900}
+.side .sub{color:var(--mut);margin:4px 0 18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
+.row label{display:flex;align-items:center;gap:8px;min-height:44px}
+input[type=range]{width:150px;accent-color:var(--red)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--red)}
+#status{font-size:18px;min-height:30px;font-weight:700}
+#status.ok{color:#1d8a4e}#status.bad{color:var(--red)}
+#ed{position:absolute;inset:0;width:100%;height:100%;display:none;touch-action:manipulation}
+#ed path.f{cursor:pointer}#ed .hit{stroke:transparent;stroke-width:70;fill:none;stroke-linecap:round;cursor:pointer}
+#upp{display:none;border:3px solid var(--band);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+#upp p{margin:0 0 10px}#upPrev{display:block;width:240px;height:240px;background:#fff;border:1px solid var(--line);margin:0 0 10px}
+#upChar{width:64px;font-size:22px;min-height:44px;text-align:center;border-radius:8px;border:2px solid var(--ink);background:var(--paper)}
+#gifp{display:none;border:3px solid var(--band);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+#gifp img{display:block;width:180px;height:180px;border:1px solid var(--line);margin:0 0 10px;background:#fff}
+#gifp p{margin:0 0 10px}
+#edp{display:none;border:3px solid var(--red);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+#edp p{margin:0 0 10px}#edp .row{margin:0}
+#edp button.pri,#upp button.pri{background:var(--red);border-color:var(--red);color:#fff}
+#edp button:disabled{opacity:.4;cursor:not-allowed}
+.tag{display:inline-block;background:var(--red);color:#fff;font-size:14px;font-weight:700;padding:1px 8px;border-radius:4px;margin-inline-start:8px}
+#chips button{position:relative}#chips button.cus::after{content:"";position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--red)}
+#chips button.on.cus::after{background:#fff}
+</style>
+<main>
+<div id="stage">
+<svg class="grid" viewBox="0 0 100 100" aria-hidden="true"><g id="gl" stroke="var(--line)" stroke-width=".5" stroke-dasharray="2 1.5"></g></svg>
+<div id="w"></div><svg id="ed" viewBox="0 0 1024 1024"></svg><div id="msg"></div>
+</div>
+<div class="side">
+<h2 id="big">漢</h2>
+<p class="sub" id="info">　</p>
+<div class="row">
+<button id="bPlay" class="on">▶ 播放動畫</button>
+<button id="bStep">逐筆 ＋1</button>
+<button id="bQuiz">✎ 描寫練習</button>
+<button id="bEdit">⇅ 自訂筆順</button>
+<button id="bGif">⬇ 下載 GIF</button>
+<button id="bUp">⬆ 上傳 SVG</button>
+<button id="bExp">匯出自訂資料</button>
+<input type="file" id="svgIn" accept=".svg,image/svg+xml" multiple hidden>
+</div>
+<div id="upp">
+<p id="upMsg"></p>
+<svg id="upPrev" viewBox="0 0 1024 1024"></svg>
+<div class="row"><label>這是哪個字 <input id="upChar" maxlength="2" aria-label="上傳的字"></label><button id="upSave" class="pri">儲存</button><button id="upCancel">取消</button></div>
+</div>
+<div id="gifp">
+<p id="gifMsg"></p>
+<img id="gifImg" alt="筆順 GIF 預覽" hidden>
+<div class="row"><button id="gSave" hidden>儲存這個 GIF</button><button id="gAll">全部字都做 GIF</button><button id="gClose">關閉</button></div>
+</div>
+<div id="edp">
+<p id="edMsg"><b>依你要的順序，點左邊字上的筆畫。</b>已點的筆畫會變黑並標上號碼。</p>
+<div class="row">
+<button id="eUndo">↶ 上一步</button>
+<button id="eClear">重來</button>
+<button id="eSave" class="pri" disabled>儲存</button>
+<button id="eCancel">取消</button>
+<button id="eReset">恢復原始筆順</button>
+</div>
+</div>
+<div class="row">
+<label>速度 <input type="range" id="spd" min="0.3" max="3" step="0.1" value="1"></label>
+<label><input type="checkbox" id="out" checked> 淺灰字形</label>
+<label><input type="checkbox" id="mi"> 米字格</label>
+</div>
+<div class="row">
+<label><input type="checkbox" id="hint" checked> 描寫時錯 3 次給提示</label>
+</div>
+<p id="status" aria-live="polite"></p>
+</div>
+</main>
+
+<style>
+.steps{max-width:1240px;margin:auto;padding:8px 20px 40px}
+.steps h3{font-size:24px;margin:0 0 12px;border-top:3px solid var(--ink);padding-top:14px}
+#steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px}
+#steps figure{margin:0;text-align:center;font-size:14px;color:var(--mut)}
+#steps svg{width:100%;aspect-ratio:1;background:var(--paper);border:1.5px solid var(--line);display:block}
+footer{max-width:1240px;margin:auto;padding:0 20px 40px;color:var(--mut);font-size:14px}
+</style>
+<section class="steps"><h3>筆順分解</h3><div id="steps"></div></section>
+<footer>筆畫資料來自開源專案 Make Me a Hanzi／Hanzi Writer，筆順大多依中國大陸規範，少數字與臺灣教育部標準字體筆順不同；可用「自訂筆順」改成你要的順序（字上有紅點的就是已自訂）。自訂只改順序，不改筆畫方向與字形；字形不同的字可用教育部逐筆圖匯入，標示為「匯入字形」。</footer>
+
+<script src="hanzi-writer.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const cache={},N=64;
+const load=c=>{const k=c.codePointAt(0)%N;return cache[k]??=fetch(`d/${k}.json`).then(r=>r.json()).catch(()=>({}))};
+let useDb=false;const glyphs={},fileG={},localG={},dbG={};const gKey='hzglyphs';
+try{Object.assign(localG,JSON.parse(localStorage.getItem(gKey)||'{}'))}catch(e){}
+const okG=g=>g&&Array.isArray(g.s)&&Array.isArray(g.m)&&g.s.length&&g.s.length===g.m.length&&g.s.every(x=>typeof x==='string')&&g.m.every(m=>Array.isArray(m)&&m.length>=2);
+const rebuildG=()=>{for(const k in glyphs)delete glyphs[k];for(const src of [fileG,useDb?dbG:localG])for(const k in src)if(okG(src[k]))glyphs[k]={s:src[k].s,m:src[k].m,glyph:true}};rebuildG();
+const raw=async c=>glyphs[c]||(await load(c))[c];
+const orders={};let db=null,canSave=true;
+const key=c=>'u'+c.codePointAt(0).toString(16);
+const lsKey='hzorders';
+const ready=fetch('glyphs.json').then(r=>r.ok?r.json():{}).catch(()=>({})).then(o=>{for(const k in o)if(okG(o[k]))fileG[k]=o[k];rebuildG()}).then(()=>fetch('orders.json')).then(r=>r.ok?r.json():{}).catch(()=>({})).then(o=>{Object.assign(orders,o);try{Object.assign(orders,JSON.parse(localStorage.getItem(lsKey)||'{}'))}catch(e){}});
+const okOrder=(o,n)=>Array.isArray(o)&&o.length===n&&new Set(o).size===n&&o.every(i=>Number.isInteger(i)&&i>=0&&i<n);
+const get=async c=>{const d=await raw(c);if(!d)return d;const o=orders[c];if(!okOrder(o,d.s.length))return d;return{s:o.map(i=>d.s[i]),m:o.map(i=>d.m[i]),custom:true,glyph:d.glyph}};
+let editing=false,pick=[],chars=[],cur=0,writer=null,mode='play',stepN=0,data=null,size=0;
+
+const drawGrid=()=>{
+  const mi=$('mi').checked;
+  $('gl').innerHTML='<line x1="50" y1="0" x2="50" y2="100"/><line x1="0" y1="50" x2="100" y2="50"/>'+(mi?'<line x1="0" y1="0" x2="100" y2="100"/><line x1="100" y1="0" x2="0" y2="100"/>':'');
+};
+
+const stepSvg=(i,n)=>{
+  let p='';
+  for(let j=0;j<n;j++){const col=j<i?'var(--ink)':j===i?'var(--red)':'var(--ghost)';p+=`<path d="${data.s[j]}" fill="${col}"/>`}
+  return `<figure><svg viewBox="0 0 1024 1024"><line x1="512" y1="0" x2="512" y2="1024" stroke="var(--line)" stroke-width="6" stroke-dasharray="20 14"/><line x1="0" y1="512" x2="1024" y2="512" stroke="var(--line)" stroke-width="6" stroke-dasharray="20 14"/><g transform="translate(0,900) scale(1,-1)">${p}</g></svg>第 ${i+1} 筆</figure>`;
+};
+
+const setMode=m=>{mode=m;$('bPlay').classList.toggle('on',m==='play');$('bStep').classList.toggle('on',m==='step');$('bQuiz').classList.toggle('on',m==='quiz')};
+
+const status=(t,c='')=>{$('status').textContent=t;$('status').className=c};
+
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const make=()=>{
+  $('w').innerHTML='';size=$('stage').clientWidth-6;
+  writer=HanziWriter.create('w',chars[cur],{
+    width:size,height:size,padding:size*.06,
+    showOutline:$('out').checked,strokeColor:isDark()?'#f1efe9':'#141414',
+    radicalColor:null,outlineColor:isDark()?'#3a4146':'#e3e3e3',
+    highlightColor:'#e03a2f',drawingColor:'#e03a2f',drawingWidth:Math.max(14,size/22),
+    strokeAnimationSpeed:+$('spd').value,delayBetweenStrokes:Math.round(350/ +$('spd').value),
+    showHintAfterMisses:$('hint').checked?3:false,
+    charDataLoader:(c,ok,err)=>{get(c).then(d=>d?ok({strokes:d.s,medians:d.m}):err())}
+  });
+};
+
+const show=async i=>{
+  cur=i;[...$('chips').children].forEach((b,j)=>b.classList.toggle('on',j===i));endEdit();$('gifp').style.display='none';$('upp').style.display='none';
+  const c=chars[i];$('big').textContent=c;
+  data=await get(c);
+  if(!data){$('msg').style.display='grid';$('msg').textContent=`「${c}」暫無筆順資料`;$('w').innerHTML='';$('steps').innerHTML='';$('info').textContent='　';status('');return}
+  $('msg').style.display='none';
+  $('info').innerHTML='';$('info').append(`共 ${data.s.length} 畫`);for(const [f,l] of [['glyph','匯入字形'],['custom','自訂筆順']])if(data[f]){const t=document.createElement('span');t.className='tag';t.textContent=l;$('info').append(t)}
+  if(data.glyph&&(localG[c]||dbG[c])){const b=document.createElement('button');b.type='button';b.textContent='移除匯入字形';b.style.cssText='min-height:32px;padding:0 10px;font-size:14px;margin-inline-start:10px';b.onclick=()=>removeGlyph(c);$('info').append(b)}
+  $('steps').innerHTML=data.s.map((_,k)=>stepSvg(k,data.s.length)).join('');
+  make();run();
+};
+
+const run=()=>{
+  if(!writer||!data)return;status('');
+  if(mode==='play'){writer.showCharacter();writer.animateCharacter({onComplete:()=>mode==='play'&&status('播放完畢，可再按一次重播')})}
+  else if(mode==='step'){stepN=0;writer.hideCharacter();status('按「逐筆 ＋1」一筆一筆看')}
+  else{writer.quiz({
+    onCorrectStroke:s=>status(`第 ${s.strokeNum+1} 筆 ✓`,'ok'),
+    onMistake:s=>status(`第 ${s.strokeNum+1} 筆再試一次（錯 ${s.mistakesOnStroke} 次）`,'bad'),
+    onComplete:s=>status(`寫完了！總共錯 ${s.totalMistakes} 次`,'ok')})}
+};
+
+const parse=(target)=>{
+  chars=[...new Set([...$('txt').value].filter(c=>/\p{Script=Han}/u.test(c)))].slice(0,40);
+  if(!chars.length){chars=['字']}
+  $('chips').innerHTML=chars.map(c=>`<button type="button" aria-label="${c}">${c}</button>`).join('');
+  marks();[...$('chips').children].forEach((b,j)=>{b.onclick=()=>show(j);raw(chars[j]).then(d=>!d&&b.classList.add('miss'))});
+  const ti=typeof target==='string'?chars.indexOf(target):-1;show(ti>=0?ti:0);
+};
+
+$('f').addEventListener('submit',e=>{e.preventDefault();parse()});
+$('bPlay').onclick=()=>{setMode('play');run()};
+$('bStep').onclick=()=>{
+  if(mode!=='step'){setMode('step');run()}
+  if(!data)return;
+  if(stepN>=data.s.length){stepN=0;writer.hideCharacter();status('重新開始');return}
+  writer.animateStroke(stepN);stepN++;status(`第 ${stepN} / ${data.s.length} 筆`);
+};
+$('bQuiz').onclick=()=>{setMode('quiz');writer&&writer.cancelQuiz?.();run()};
+$('spd').onchange=()=>{make();run()};
+$('out').onchange=()=>{make();run()};
+$('hint').onchange=()=>{if(mode==='quiz'){make();run()}};
+$('mi').onchange=drawGrid;$('txt').addEventListener('change',parse);
+let rt;const ro=new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(data&&Math.abs($('stage').clientWidth-6-size)>4){make();run()}},200)});ro.observe($('stage'));
+const marks=()=>[...$('chips').children].forEach((b,j)=>b.classList.toggle('cus',!!orders[chars[j]]||!!glyphs[chars[j]]));
+let base=null;
+const edDraw=()=>{
+  const n=base.s.length,num={};pick.forEach((i,k)=>num[i]=k+1);
+  let g='',lab='';
+  base.s.forEach((d,i)=>{const done=i in num;g+=`<path class="f" data-i="${i}" d="${d}" fill="${done?'var(--ink)':'var(--ghost)'}"/>`});
+  base.m.forEach((m,i)=>{g+=`<polyline class="hit" data-i="${i}" points="${m.map(p=>p.join(',')).join(' ')}"/>`;
+    if(i in num){const [x,y]=m[0];lab+=`<g transform="translate(${x},${900-y})"><circle r="44" fill="var(--red)"/><text text-anchor="middle" dy="17" font-size="50" font-weight="700" fill="#fff">${num[i]}</text></g>`}});
+  $('ed').innerHTML=`<g transform="translate(0,900) scale(1,-1)">${g}</g>${lab}`;
+  const left=n-pick.length;
+  $('edMsg').innerHTML=left?`<b>依你要的順序，點字上的筆畫。</b>還剩 ${left} 筆（共 ${n} 筆）。`:'<b>全部點完了！</b>按「儲存」套用這個筆順。';
+  $('eSave').disabled=!!left||!canSave;$('eUndo').disabled=!pick.length;$('eReset').disabled=!orders[chars[cur]];
+};
+const endEdit=()=>{editing=false;$('ed').style.display='none';$('edp').style.display='none';$('w').style.visibility='';$('bEdit').classList.remove('on')};
+$('bEdit').onclick=async()=>{
+  base=await raw(chars[cur]);if(!base)return;
+  writer?.cancelQuiz?.();editing=true;pick=[];
+  $('w').style.visibility='hidden';$('ed').style.display='block';$('edp').style.display='block';$('bEdit').classList.add('on');
+  ['bPlay','bStep','bQuiz'].forEach(b=>$(b).classList.remove('on'));
+  status(canSave?'':'你只能檢視，無法儲存自訂筆順','bad');edDraw();
+};
+$('ed').addEventListener('click',e=>{const t=e.target.closest('[data-i]');if(!t)return;const i=+t.dataset.i;
+  const k=pick.indexOf(i);if(k>=0){if(k===pick.length-1)pick.pop()}else pick.push(i);edDraw()});
+$('eUndo').onclick=()=>{pick.pop();edDraw()};
+$('eClear').onclick=()=>{pick=[];edDraw()};
+$('eCancel').onclick=()=>{endEdit();setMode('play');show(cur)};
+const persist=async(c,o)=>{
+  if(o)orders[c]=o;else delete orders[c];
+  try{localStorage.setItem(lsKey,JSON.stringify(orders))}catch(e){}
+  if(!db)return true;
+  try{const d=db.doc('orders/'+key(c));o?await d.set({c,order:o,at:Date.now()}):await d.delete();return true}
+  catch(e){status('雲端儲存失敗：只存在這台裝置','bad');return false}
+};
+$('eSave').onclick=async()=>{const c=chars[cur];const same=pick.every((v,i)=>v===i);
+  $('eSave').disabled=true;await persist(c,same?null:pick.slice());endEdit();marks();setMode('play');await show(cur);status(same?'與原始筆順相同，已恢復原始':'已儲存自訂筆順','ok')};
+$('eReset').onclick=async()=>{const c=chars[cur];await persist(c,null);endEdit();marks();setMode('play');await show(cur);status('已恢復原始筆順','ok')};
+(async()=>{
+  const d=await window.claude?.use?.('db');if(!d)return;db=d;useDb=true;
+  db.collection('glyphs').onSnapshot(snap=>{
+    if(snap.metadata?.fromCache&&!snap.docs.length)return;
+    const before=JSON.stringify(glyphs[chars[cur]]||null);
+    for(const k in dbG)delete dbG[k];
+    snap.docs.forEach(x=>{const v=x.data();if(v&&typeof v.c==='string'&&okG(v))dbG[v.c]={s:v.s,m:v.m}});
+    rebuildG();marks();if(!editing&&JSON.stringify(glyphs[chars[cur]]||null)!==before)show(cur);
+  },()=>{});
+  db.collection('orders').onSnapshot(snap=>{
+    if(snap.metadata?.fromCache&&!snap.docs.length)return;
+    const before=JSON.stringify(orders[chars[cur]]||null);
+    for(const k in orders)delete orders[k];
+    snap.docs.forEach(x=>{const v=x.data();if(v&&typeof v.c==='string'&&Array.isArray(v.order))orders[v.c]=v.order});
+    try{localStorage.setItem(lsKey,JSON.stringify(orders))}catch(e){}
+    marks();
+    if(!editing&&JSON.stringify(orders[chars[cur]]||null)!==before)show(cur);
+  },()=>{});
+})();
+// ---------- SVG 上傳 ----------
+const r1=v=>Math.round(v*10)/10;
+const parseSvg=text=>{
+  const doc=new DOMParser().parseFromString(text,'image/svg+xml');const sv=doc.querySelector('svg');if(!sv)throw new Error('不是 SVG 檔');
+  let vb=(sv.getAttribute('viewBox')||'').trim().split(/[\s,]+/).map(Number);
+  if(vb.length!==4||vb.some(isNaN))vb=[0,0,parseFloat(sv.getAttribute('width'))||540,parseFloat(sv.getAttribute('height'))||540];
+  const ds=[...doc.querySelectorAll('path')].map(p=>p.getAttribute('d')||'').join(' ');
+  if(/[^MLQCZz\d\s.,eE+-]/.test(ds))throw new Error('路徑裡有不支援的指令（只支援 M、L、Q、C、Z）');
+  if(/[mlqc]/.test(ds))throw new Error('不支援相對座標的路徑');
+  const t=ds.match(/[MLQCZz]|-?\d*\.?\d+(?:e-?\d+)?/g)||[];
+  const K=1024/Math.max(vb[2],vb[3]);const T=(x,y)=>[r1((x-vb[0])*K),r1(900-(y-vb[1])*K)];
+  const subs=[];let curS=null,i=0;const n=k=>{const a=t.slice(i+1,i+1+k).map(Number);if(a.length<k||a.some(isNaN))throw new Error('路徑格式錯誤');i+=k+1;return a};
+  while(i<t.length){const c=t[i];
+    if(c==='M'){curS={cmds:[['M',n(2)]]};subs.push(curS)}
+    else if(c==='L'){if(!curS)throw new Error('路徑格式錯誤');curS.cmds.push(['L',n(2)])}
+    else if(c==='Q'){if(!curS)throw new Error('路徑格式錯誤');curS.cmds.push(['Q',n(4)])}
+    else if(c==='C'){if(!curS)throw new Error('路徑格式錯誤');curS.cmds.push(['C',n(6)])}
+    else if(c==='Z'||c==='z')i++;
+    else throw new Error('路徑格式錯誤')}
+  const S=[],M=[],V=[];
+  for(const sp of subs){
+    if(sp.cmds.length===1){if(M.length)M[M.length-1].push(T(...sp.cmds[0][1]));continue}
+    const pts=[];S.push(sp.cmds.map(([c,a])=>{const q=[];for(let j=0;j<a.length;j+=2){const p=T(a[j],a[j+1]);q.push(p);pts.push(p)}return c+' '+q.map(p=>p.join(' ')).join(' ')}).join(' ')+' Z');M.push([]);V.push(pts)}
+  if(!S.length)throw new Error('找不到筆畫');
+  let guessed=0;
+  M.forEach((m,k)=>{if(m.length>=2)return;guessed++;
+    const P=V[k],cx=P.reduce((a,p)=>a+p[0],0)/P.length,cy=P.reduce((a,p)=>a+p[1],0)/P.length;
+    let sxx=0,syy=0,sxy=0;P.forEach(([x,y])=>{sxx+=(x-cx)**2;syy+=(y-cy)**2;sxy+=(x-cx)*(y-cy)});
+    const ang=Math.atan2(2*sxy,sxx-syy)/2,ux=Math.cos(ang),uy=Math.sin(ang);
+    let lo=Infinity,hi=-Infinity;P.forEach(([x,y])=>{const d=(x-cx)*ux+(y-cy)*uy;lo=Math.min(lo,d);hi=Math.max(hi,d)});
+    lo*=.85;hi*=.85;let a=[r1(cx+ux*lo),r1(cy+uy*lo)],b=[r1(cx+ux*hi),r1(cy+uy*hi)];
+    const dx=b[0]-a[0],dy=b[1]-a[1];
+    const swap=Math.abs(dy)<.45*Math.abs(dx)?a[0]>b[0]:a[1]<b[1];if(swap)[a,b]=[b,a];
+    M[k]=[a,[r1(cx),r1(cy)],b]});
+  return{s:S,m:M,guessed};
+};
+const charFromName=n=>{const h=n.match(/(?:^|[^0-9a-f])([0-9a-f]{4,5})(?:[^0-9a-f]|$)/i);if(!h)return'';const c=String.fromCodePoint(parseInt(h[1],16));return/\p{Script=Han}/u.test(c)?c:''};
+let upG=null;
+const drawPrev=g=>{const n=g.s.length;let p='',a='',l='';
+  g.s.forEach((d,i)=>p+=`<path d="${d}" fill="hsl(${Math.round(i*360/n)},65%,50%)" fill-opacity=".85"/>`);
+  g.m.forEach(m=>a+=`<polyline points="${m.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#000" stroke-width="10" marker-end="url(#ah)"/>`);
+  g.m.forEach((m,i)=>l+=`<text x="${m[0][0]}" y="${900-m[0][1]}" font-size="54" font-weight="700" fill="#000" stroke="#fff" stroke-width="10" paint-order="stroke" text-anchor="middle">${i+1}</text>`);
+  $('upPrev').innerHTML=`<defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs><g transform="translate(0,900) scale(1,-1)">${p}${a}</g>${l}`};
+const upMsg=t=>$('upMsg').textContent=t;
+$('bUp').onclick=()=>{$('svgIn').value='';$('svgIn').click()};
+$('svgIn').onchange=async e=>{
+  const fs=[...e.target.files];if(!fs.length)return;
+  $('upp').style.display='block';$('gifp').style.display='none';upG=null;$('upPrev').innerHTML='';
+  let best=null,errs=[];
+  for(const f of fs){try{const g=parseSvg(await f.text());g.c=charFromName(f.name);if(!best||g.s.length>best.s.length)best=g}catch(err){errs.push(`${f.name}：${err.message}`)}}
+  if(!best){upMsg('無法讀取：'+errs.join('；'));$('upSave').disabled=true;return}
+  upG=best;$('upChar').value=best.c||chars[cur]||'';drawPrev(best);$('upSave').disabled=false;
+  upMsg(`讀到 ${best.s.length} 筆。請對照教育部筆順檢查號碼和箭頭方向${best.guessed?`（有 ${best.guessed} 筆沒有路線資料，方向是推測的）`:''}，確認字正確後按「儲存」。`+(fs.length>1?`（選了 ${fs.length} 個檔，已自動使用筆畫最多的那一個）`:''));
+};
+$('upCancel').onclick=()=>{$('upp').style.display='none';upG=null};
+const persistGlyph=async(c,g)=>{
+  if(g)localG[c]={s:g.s,m:g.m};else delete localG[c];
+  try{localStorage.setItem(gKey,JSON.stringify(localG))}catch(e){}
+  if(db){try{const d=db.doc('glyphs/'+key(c));g?await d.set({c,s:g.s,m:g.m,src:'SVG 上傳',at:Date.now()}):await d.delete();if(g)dbG[c]={s:g.s,m:g.m};else delete dbG[c]}catch(e){status('雲端儲存失敗：只存在這台裝置','bad')}}
+  rebuildG();
+};
+const goTo=async c=>{const i=chars.indexOf(c);if(i>=0)return show(i);$('txt').value+=c;parse(c)};
+$('upSave').onclick=async()=>{
+  const c=[...$('upChar').value.trim()][0]||'';
+  if(!c||!/\p{Script=Han}/u.test(c)){upMsg('請在「這是哪個字」填入一個漢字');return}
+  if(!upG)return;$('upSave').disabled=true;
+  const g=upG;await persistGlyph(c,g);
+  if(orders[c]&&!okOrder(orders[c],g.s.length))await persist(c,null);
+  $('upp').style.display='none';upG=null;marks();setMode('play');await goTo(c);status(`已匯入「${c}」的字形（${g.s.length} 畫）`,'ok');
+};
+const removeGlyph=async c=>{await persistGlyph(c,null);if(orders[c])await persist(c,null);marks();setMode('play');await show(cur);status(`已移除「${c}」的匯入字形，恢復原本的筆畫資料`,'ok')};
+// ---------- GIF ----------
+let gifMod=null,dl=null,lastGif=null;
+const plen=m=>{let L=0;for(let i=1;i<m.length;i++)L+=Math.hypot(m[i][0]-m[i-1][0],m[i][1]-m[i-1][1]);return L};
+const drawPartial=(x,m,len)=>{x.beginPath();x.moveTo(m[0][0],m[0][1]);let acc=0;
+  for(let i=1;i<m.length;i++){const d=Math.hypot(m[i][0]-m[i-1][0],m[i][1]-m[i-1][1]);
+    if(acc+d>=len){const r=(len-acc)/d;x.lineTo(m[i-1][0]+(m[i][0]-m[i-1][0])*r,m[i-1][1]+(m[i][1]-m[i-1][1])*r);break}
+    x.lineTo(m[i][0],m[i][1]);acc+=d}
+  x.stroke()};
+const makeGif=async(c)=>{
+  gifMod??=await import('./gifenc.js');
+  const {GIFEncoder,quantize,applyPalette}=gifMod;
+  const d=await get(c);if(!d)return null;
+  const S=360,pad=S*.06,k=(S-2*pad)/1024,spd=+$('spd').value,mi=$('mi').checked,ol=$('out').checked;
+  const cv=document.createElement('canvas');cv.width=cv.height=S;const x=cv.getContext('2d',{willReadFrequently:true});
+  const paths=d.s.map(p=>new Path2D(p));
+  const bg=()=>{x.setTransform(1,0,0,1,0,0);x.fillStyle='#fff';x.fillRect(0,0,S,S);
+    x.strokeStyle='#f2b8b3';x.lineWidth=1.5;x.setLineDash([6,5]);x.beginPath();
+    x.moveTo(S/2,0);x.lineTo(S/2,S);x.moveTo(0,S/2);x.lineTo(S,S/2);if(mi){x.moveTo(0,0);x.lineTo(S,S);x.moveTo(S,0);x.lineTo(0,S)}x.stroke();x.setLineDash([]);
+    x.strokeStyle='#e03a2f';x.lineWidth=4;x.strokeRect(2,2,S-4,S-4);
+    x.setTransform(k,0,0,-k,pad,pad+900*k);
+    if(ol){x.fillStyle='#e3e3e3';paths.forEach(p=>x.fill(p))}};
+  const ink=(n,col)=>{x.fillStyle=col;for(let i=0;i<n;i++)x.fill(paths[i])};
+  const partial=(i,len,col)=>{x.save();x.clip(paths[i]);x.strokeStyle=col;x.lineWidth=220;x.lineCap='round';x.lineJoin='round';drawPartial(x,d.m[i],len);x.restore()};
+  // palette from a sample frame
+  bg();ink(d.s.length,'#141414');x.fillStyle='#e03a2f';x.fill(paths[0]);
+  const palette=quantize(x.getImageData(0,0,S,S).data,48);
+  const g=GIFEncoder();let first=true;
+  const frame=delay=>{const px=x.getImageData(0,0,S,S).data;g.writeFrame(applyPalette(px,palette),S,S,first?{palette,delay,repeat:0}:{palette,delay});first=false};
+  bg();frame(500);
+  for(let i=0;i<d.s.length;i++){
+    const L=plen(d.m[i]),n=Math.max(4,Math.ceil(L/1024*22/spd));
+    for(let f=1;f<=n;f++){bg();ink(i,'#141414');partial(i,L*f/n,'#e03a2f');frame(40)}
+    bg();ink(i+1,'#141414');frame(Math.round(300/spd));
+    await new Promise(r=>setTimeout(r));
+  }
+  bg();ink(d.s.length,'#141414');frame(1800);
+  g.finish();return new Blob([g.bytes()],{type:'image/gif'});
+};
+const fname=(c,custom)=>`${c}${custom?'_自訂筆順':'_筆順'}.gif`;
+const saveBlob=async(blob,name)=>{
+  dl??=await window.claude?.use?.('downloads');
+  if(dl){try{await dl.save({filename:name,data:blob});return true}catch(e){return false}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return true
+};
+const gmsg=t=>$('gifMsg').textContent=t;
+$('bGif').onclick=async()=>{
+  const c=chars[cur];$('gifp').style.display='block';$('gSave').hidden=true;$('gifImg').hidden=true;gmsg(`正在製作「${c}」的 GIF…`);
+  const blob=await makeGif(c);if(!blob){gmsg('這個字沒有筆順資料');return}
+  const d=await get(c);lastGif={blob,name:fname(c,d.custom)};
+  if(window.__gifUrl)URL.revokeObjectURL(window.__gifUrl);
+  window.__gifUrl=URL.createObjectURL(blob);$('gifImg').src=window.__gifUrl;$('gifImg').hidden=false;
+  $('gSave').hidden=false;
+  gmsg(`「${c}」完成（${Math.round(blob.size/1024)} KB，無限循環${d.custom?'，使用自訂筆順':''}）。按下方按鈕儲存；若無法儲存，可在圖片上按右鍵或長按另存。`);
+};
+$('gSave').onclick=async()=>{if(!lastGif)return;const ok=await saveBlob(lastGif.blob,lastGif.name);gmsg(ok?`已儲存 ${lastGif.name}`:'這裡無法直接下載，請在圖片上按右鍵或長按「另存圖片」。')};
+$('gAll').onclick=async()=>{
+  $('gifp').style.display='block';$('gifImg').hidden=true;$('gSave').hidden=true;let okN=0;
+  for(const c of chars){gmsg(`正在製作「${c}」…（${okN}/${chars.length}）`);const b=await makeGif(c);if(!b)continue;const d=await get(c);
+    if(await saveBlob(b,fname(c,d.custom)))okN++;else{gmsg('這裡無法直接下載多個檔案，請改用單字「下載 GIF」後另存圖片。');return}}
+  gmsg(`完成，共儲存 ${okN} 個 GIF`);
+};
+$('bExp').onclick=async()=>{
+  await saveBlob(new Blob([JSON.stringify(orders,null,1)],{type:'application/json'}),'orders.json');
+  const g={};for(const k in glyphs)g[k]={s:glyphs[k].s,m:glyphs[k].m};
+  await saveBlob(new Blob([JSON.stringify(g)],{type:'application/json'}),'glyphs.json');
+  status('已下載 orders.json 和 glyphs.json：放進網站資料夾取代舊檔，大家就會看到你的自訂筆順和匯入字形','ok')};
+$('gClose').onclick=()=>{$('gifp').style.display='none'};
+drawGrid();ready.then(parse);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
